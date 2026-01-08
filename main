@@ -1,0 +1,168 @@
+import javafx.application.Application;
+import javafx.collections.*;
+import javafx.geometry.*;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+import java.util.*;
+
+class Product {
+    int id;
+    String name;
+    double price;
+
+    Product(int id, String name, double price) {
+        this.id = id;
+        this.name = name;
+        this.price = price;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Product)) return false;
+        Product p = (Product) o;
+        return id == p.id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
+    public String toString() {
+        return name + " - ₹" + price;
+    }
+}
+
+class Order {
+    int orderId;
+    HashMap<Product, Integer> items;
+    double total;
+
+    Order(int orderId, HashMap<Product, Integer> items, double total) {
+        this.orderId = orderId;
+        this.items = items;
+        this.total = total;
+    }
+
+    @Override
+    public String toString() {
+        return "Order " + orderId + " | ₹" + total;
+    }
+}
+
+public class OnlineShoppingCartFX extends Application {
+
+    ArrayList<Product> catalog = new ArrayList<>();
+    HashMap<Product, Integer> cart = new HashMap<>();
+    Queue<Order> orderQueue = new LinkedList<>();
+    Stack<Product> recentlyViewed = new Stack<>();
+    TreeMap<Integer, Order> orderHistory = new TreeMap<>();
+    int orderIdCounter = 1;
+
+    ListView<Product> productList = new ListView<>();
+    ListView<String> cartList = new ListView<>();
+    ListView<String> historyList = new ListView<>();
+    ListView<String> viewedList = new ListView<>();
+
+    @Override
+    public void start(Stage stage) {
+
+        catalog.add(new Product(1, "Laptop", 55000));
+        catalog.add(new Product(2, "Smartphone", 25000));
+        catalog.add(new Product(3, "Headphones", 3000));
+        catalog.add(new Product(4, "Keyboard", 1500));
+
+        productList.setItems(FXCollections.observableArrayList(catalog));
+
+        Button addBtn = new Button("Add to Cart");
+        Button removeBtn = new Button("Remove");
+        Button checkoutBtn = new Button("Checkout");
+
+        addBtn.setOnAction(e -> addToCart());
+        removeBtn.setOnAction(e -> removeFromCart());
+        checkoutBtn.setOnAction(e -> checkout());
+
+        VBox left = new VBox(10, new Label("Products"), productList, addBtn);
+        VBox center = new VBox(10, new Label("Cart"), cartList, removeBtn, checkoutBtn);
+        VBox right = new VBox(10,
+                new Label("Order History"), historyList,
+                new Label("Recently Viewed"), viewedList);
+
+        left.setPadding(new Insets(10));
+        center.setPadding(new Insets(10));
+        right.setPadding(new Insets(10));
+
+        HBox root = new HBox(20, left, center, right);
+
+        stage.setScene(new Scene(root, 900, 400));
+        stage.setTitle("Online Shopping Cart System");
+        stage.show();
+    }
+
+    void addToCart() {
+        Product p = productList.getSelectionModel().getSelectedItem();
+        if (p == null) return;
+
+        cart.put(p, cart.getOrDefault(p, 0) + 1);
+        recentlyViewed.push(p);
+        refreshCart();
+        refreshViewed();
+    }
+
+    void removeFromCart() {
+        Product p = productList.getSelectionModel().getSelectedItem();
+        if (p == null) return;
+
+        cart.remove(p);
+        refreshCart();
+    }
+
+    void checkout() {
+        if (cart.isEmpty()) return;
+
+        double total = 0;
+        for (Map.Entry<Product, Integer> e : cart.entrySet()) {
+            total += e.getKey().price * e.getValue();
+        }
+
+        Order order = new Order(orderIdCounter++, new HashMap<>(cart), total);
+        orderQueue.add(order);
+        orderHistory.put(order.orderId, order);
+        cart.clear();
+
+        refreshCart();
+        refreshHistory();
+    }
+
+    void refreshCart() {
+        ObservableList<String> items = FXCollections.observableArrayList();
+        for (Map.Entry<Product, Integer> e : cart.entrySet()) {
+            items.add(e.getKey().name + " x " + e.getValue());
+        }
+        cartList.setItems(items);
+    }
+
+    void refreshHistory() {
+        ObservableList<String> items = FXCollections.observableArrayList();
+        for (Order o : orderHistory.values()) {
+            items.add(o.toString());
+        }
+        historyList.setItems(items);
+    }
+
+    void refreshViewed() {
+        ObservableList<String> items = FXCollections.observableArrayList();
+        for (int i = recentlyViewed.size() - 1; i >= 0; i--) {
+            items.add(recentlyViewed.get(i).name);
+        }
+        viewedList.setItems(items);
+    }
+
+    public static void main(String[] args) {
+        launch();
+    }
+}
